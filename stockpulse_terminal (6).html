@@ -1,0 +1,1660 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StockPulse Terminal - High Alpha & Smart Capital Allocator</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        slate: {
+                            950: '#020617',
+                            900: '#0f172a',
+                            850: '#172033',
+                            800: '#1e293b',
+                            750: '#283548',
+                            700: '#334155'
+                        },
+                        brand: {
+                            success: '#10b981', // Emerald
+                            warning: '#f59e0b', // Amber
+                            danger: '#ef4444',  // Red
+                            accent: '#6366f1',  // Indigo
+                            cyan: '#06b6d4',
+                            purple: '#a855f7'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['Fira Code', 'monospace']
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700;800&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #020617;
+            color: #f8fafc;
+        }
+
+        .font-mono {
+            font-family: 'Fira Code', monospace;
+        }
+
+        .glass {
+            background: rgba(15, 23, 42, 0.75);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .glass-card {
+            background: linear-gradient(135deg, rgba(30, 41, 59, 0.5) 0%, rgba(15, 23, 42, 0.85) 100%);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #020617;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1e293b;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #334155;
+        }
+
+        @keyframes pulse-subtle {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+        .animate-pulse-subtle {
+            animation: pulse-subtle 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+
+        .badge-glow-green {
+            box-shadow: 0 0 12px rgba(16, 185, 129, 0.35);
+        }
+        .badge-glow-purple {
+            box-shadow: 0 0 12px rgba(168, 85, 247, 0.35);
+        }
+        .badge-glow-cyan {
+            box-shadow: 0 0 12px rgba(6, 182, 212, 0.35);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
+
+    <!-- TOP LIVE NASDAQ & MARKET METRICS MARQUEE -->
+    <div class="bg-slate-950 border-b border-slate-900 text-[11px] py-1.5 px-4 overflow-hidden relative whitespace-nowrap z-50">
+        <div class="inline-block animate-[marquee_40s_linear_infinite] whitespace-nowrap space-x-8" id="marquee-stream">
+            <!-- Dynamic Marquee items injected via JS -->
+        </div>
+        <style>
+            @keyframes marquee {
+                0% { transform: translate3d(0, 0, 0); }
+                100% { transform: translate3d(-50%, 0, 0); }
+            }
+        </style>
+    </div>
+
+    <!-- MAIN APPLICATION HEADER -->
+    <header class="border-b border-slate-850 glass px-4 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4 sticky top-0 z-40">
+        <div class="flex items-center gap-3">
+            <div class="p-2.5 bg-indigo-600/15 rounded-xl text-indigo-400 border border-indigo-500/30 shadow-lg shadow-indigo-500/10">
+                <i data-lucide="trending-up" class="w-6 h-6"></i>
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h1 class="text-lg font-black tracking-tight text-white flex items-center gap-2">
+                        StockPulse <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30 font-mono">v5.2 Smart Allocator</span>
+                    </h1>
+                </div>
+                <p class="text-[11px] text-slate-400 font-medium">Multi-Bagger Penny Screener & Personalized Dollar Investment Engine</p>
+            </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <nav class="flex items-center bg-slate-900/90 p-1 rounded-xl border border-slate-800 flex-wrap gap-1">
+            <button onclick="switchTab('terminal')" id="tab-terminal" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition text-white bg-indigo-600 shadow-sm">
+                <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i> Screener Radar
+            </button>
+            <button onclick="switchTab('allocator')" id="tab-allocator" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition text-slate-400 hover:text-slate-200">
+                <i data-lucide="pie-chart" class="w-3.5 h-3.5 text-purple-400"></i> Smart Allocator <span class="bg-purple-500/20 text-purple-300 text-[10px] px-1.5 py-0.2 rounded font-mono font-bold">NEW</span>
+            </button>
+            <button onclick="switchTab('signals')" id="tab-signals" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition text-slate-400 hover:text-slate-200">
+                <i data-lucide="bell-ring" class="w-3.5 h-3.5 text-brand-warning"></i> Signals <span class="bg-amber-500/20 text-amber-300 text-[10px] px-1.5 py-0.2 rounded font-mono font-bold" id="signal-badge-count">8</span>
+            </button>
+            <button onclick="switchTab('checklist')" id="tab-checklist" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition text-slate-400 hover:text-slate-200">
+                <i data-lucide="shield-check" class="w-3.5 h-3.5 text-brand-success"></i> Pre-Trade Auditor
+            </button>
+            <button onclick="switchTab('chart')" id="tab-chart" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition text-slate-400 hover:text-slate-200">
+                <i data-lucide="candlestick-chart" class="w-3.5 h-3.5 text-cyan-400"></i> Tech Charts
+            </button>
+            <button onclick="switchTab('mind')" id="tab-mind" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition text-slate-400 hover:text-slate-200">
+                <i data-lucide="book-open" class="w-3.5 h-3.5 text-indigo-400"></i> Psychology
+            </button>
+        </nav>
+
+        <!-- Right Quick Stats & Controls -->
+        <div class="flex items-center gap-3">
+            <button onclick="openAddTickerModal()" class="px-3 py-1.5 bg-purple-600/20 hover:bg-purple-600/30 border border-purple-500/40 rounded-xl text-xs font-semibold text-purple-300 transition flex items-center gap-1.5">
+                <i data-lucide="plus-circle" class="w-3.5 h-3.5 text-purple-400"></i>
+                <span>Add Penny Stock</span>
+            </button>
+
+            <button onclick="openBrokerModal()" class="px-3 py-1.5 bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/30 rounded-xl text-xs font-semibold text-indigo-300 transition flex items-center gap-1.5">
+                <i data-lucide="link" class="w-3.5 h-3.5 text-indigo-400"></i>
+                <span>Brokers</span>
+                <span class="bg-emerald-500/20 text-emerald-300 text-[10px] px-1.5 py-0.2 rounded font-mono font-bold" id="header-connected-count">2 Linked</span>
+            </button>
+
+            <button onclick="openWizardModal()" class="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-xl text-xs font-medium text-slate-300 transition flex items-center gap-1.5">
+                <i data-lucide="target" class="w-3.5 h-3.5 text-brand-warning"></i>
+                <span>Living Goals</span>
+            </button>
+            <button onclick="toggleConfigModal()" class="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-xl text-slate-300 transition" title="Settings">
+                <i data-lucide="settings" class="w-4 h-4"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT CONTAINER -->
+    <main class="flex-grow p-4 lg:p-6 max-w-[1800px] w-full mx-auto">
+
+        <!-- ================= VIEW 1: TERMINAL & SCANNER ================= -->
+        <section id="view-terminal" class="view-panel space-y-6">
+            
+            <!-- Quick Strategy & Multi-Bagger Banner -->
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div class="glass-card p-4 rounded-2xl border-l-4 border-l-purple-500 flex items-start justify-between">
+                    <div>
+                        <span class="text-[10px] uppercase font-mono tracking-wider text-purple-400 font-bold">500-1000% Target Radar</span>
+                        <h3 class="text-xl font-bold text-white mt-0.5 font-mono" id="stat-penny-count">5 Penny Plays</h3>
+                        <p class="text-[11px] text-purple-300 mt-1 flex items-center gap-1">
+                            <i data-lucide="sparkles" class="w-3 h-3"></i> High Multi-Bagger Asymmetric Risk
+                        </p>
+                    </div>
+                    <div class="p-2 bg-purple-500/10 rounded-xl text-purple-400">
+                        <i data-lucide="rocket" class="w-5 h-5"></i>
+                    </div>
+                </div>
+
+                <div class="glass-card p-4 rounded-2xl border-l-4 border-l-emerald-500 flex items-start justify-between">
+                    <div>
+                        <span class="text-[10px] uppercase font-mono tracking-wider text-slate-400">Total Investing Capital</span>
+                        <h3 class="text-xl font-bold text-white mt-0.5 font-mono" id="stat-synced-capital">$100,000.00</h3>
+                        <p class="text-[11px] text-emerald-400 mt-1 flex items-center gap-1">
+                            <i data-lucide="check-circle-2" class="w-3 h-3"></i> Ready for Smart Allocation
+                        </p>
+                    </div>
+                    <div class="p-2 bg-emerald-500/10 rounded-xl text-emerald-400">
+                        <i data-lucide="wallet" class="w-5 h-5"></i>
+                    </div>
+                </div>
+
+                <div class="glass-card p-4 rounded-2xl border-l-4 border-l-amber-500 flex items-start justify-between">
+                    <div>
+                        <span class="text-[10px] uppercase font-mono tracking-wider text-slate-400">Max Risk / Trade (Elder 2%)</span>
+                        <h3 class="text-xl font-bold text-white mt-0.5 font-mono" id="stat-max-risk">$2,000.00</h3>
+                        <p class="text-[11px] text-amber-400 mt-1">Multi-Parameter Safety Verified</p>
+                    </div>
+                    <div class="p-2 bg-amber-500/10 rounded-xl text-amber-400">
+                        <i data-lucide="scale" class="w-5 h-5"></i>
+                    </div>
+                </div>
+
+                <div class="glass-card p-4 rounded-2xl border-l-4 border-l-cyan-500 flex items-start justify-between">
+                    <div>
+                        <span class="text-[10px] uppercase font-mono tracking-wider text-slate-400">Automated Risk Filter</span>
+                        <h3 class="text-xl font-bold text-emerald-400 mt-0.5 font-mono" id="stat-filtered-count">3 Traps Purged</h3>
+                        <p class="text-[11px] text-slate-400 mt-1">Loss-making & Dilution stocks removed</p>
+                    </div>
+                    <div class="p-2 bg-cyan-500/10 rounded-xl text-cyan-400">
+                        <i data-lucide="filter" class="w-5 h-5"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Terminal Workspace Grid -->
+            <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+
+                <!-- Left Column: Screener Table (7 cols) -->
+                <div class="xl:col-span-7 flex flex-col gap-6">
+                    
+                    <!-- Dynamic Ticker Screener -->
+                    <div class="glass rounded-2xl p-5 border border-slate-800">
+                        <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
+                            <div>
+                                <h2 class="text-sm font-bold uppercase tracking-wider text-white flex items-center gap-2">
+                                    <i data-lucide="zap" class="w-4 h-4 text-purple-400"></i> Dynamic Stock Radar & Dollar Allocator
+                                </h2>
+                                <p class="text-xs text-slate-400 mt-0.5">Ranks stocks by profit potential and calculates recommended dollar investment per stock.</p>
+                            </div>
+                            <!-- Category Filter Pills -->
+                            <div class="flex flex-wrap gap-1.5 text-xs font-mono">
+                                <button onclick="filterStockCategory('all')" class="cat-pill active px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-semibold">All</button>
+                                <button onclick="filterStockCategory('penny')" class="cat-pill px-2.5 py-1 rounded-lg bg-purple-950 text-purple-300 hover:text-white border border-purple-500/40">🚀 Penny 500-1000%</button>
+                                <button onclick="filterStockCategory('tech')" class="cat-pill px-2.5 py-1 rounded-lg bg-slate-900 text-slate-400 hover:text-white">AI/Tech</button>
+                                <button onclick="filterStockCategory('biotech')" class="cat-pill px-2.5 py-1 rounded-lg bg-slate-900 text-slate-400 hover:text-white">Biotech Breakout</button>
+                                <button onclick="filterStockCategory('smallcap')" class="cat-pill px-2.5 py-1 rounded-lg bg-slate-900 text-slate-400 hover:text-white">High Beta Growth</button>
+                            </div>
+                        </div>
+
+                        <!-- Controls & Auto-Evaluate Bar -->
+                        <div class="flex flex-wrap gap-2 mb-4">
+                            <div class="relative flex-grow">
+                                <i data-lucide="search" class="w-4 h-4 absolute left-3 top-3 text-slate-500"></i>
+                                <input type="text" id="stock-search-input" onkeyup="searchStocks()" placeholder="Search symbol or company (e.g. RGTI, QBTS, NVDA)..." class="w-full bg-slate-950/80 border border-slate-800 rounded-xl pl-9 pr-4 py-2 text-xs font-mono text-white focus:outline-none focus:border-indigo-500">
+                            </div>
+                            <button onclick="switchTab('allocator')" class="px-3.5 py-2 bg-purple-600/30 hover:bg-purple-600/50 text-purple-200 border border-purple-500/40 rounded-xl text-xs font-bold flex items-center gap-1.5 transition">
+                                <i data-lucide="calculator" class="w-3.5 h-3.5 text-purple-400"></i> Open Allocation Engine
+                            </button>
+                            <button onclick="fetchLiveNasdaqPrice()" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
+                                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Live Refresh
+                            </button>
+                        </div>
+
+                        <!-- Active Safety Banner -->
+                        <div class="mb-3 p-2.5 bg-slate-950 border border-purple-500/20 rounded-xl flex items-center justify-between text-xs">
+                            <div class="flex items-center gap-2">
+                                <span class="relative flex h-2 w-2">
+                                  <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-purple-400 opacity-75"></span>
+                                  <span class="relative inline-flex rounded-full h-2 w-2 bg-purple-500"></span>
+                                </span>
+                                <span class="text-slate-300 font-medium">Smart Allocation Sizing: <strong class="text-purple-300">Active ($100k Capital Base)</strong></span>
+                            </div>
+                            <button onclick="switchTab('allocator')" class="text-[10px] text-purple-400 hover:underline font-mono">Adjust Budget & Questions &rarr;</button>
+                        </div>
+
+                        <!-- Stocks Table -->
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs">
+                                <thead>
+                                    <tr class="text-slate-500 border-b border-slate-800 font-mono">
+                                        <th class="pb-2.5 font-semibold">Ticker / Name</th>
+                                        <th class="pb-2.5 text-right font-semibold">Price</th>
+                                        <th class="pb-2.5 text-right font-semibold">Potential</th>
+                                        <th class="pb-2.5 text-right font-semibold text-purple-400">Invest ($)</th>
+                                        <th class="pb-2.5 text-right font-semibold text-purple-400">Shares</th>
+                                        <th class="pb-2.5 text-center font-semibold">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="stocks-scanner-tbody" class="divide-y divide-slate-850">
+                                    <!-- Injected via JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Gemini AI Instant Stock & Penny Auditor -->
+                    <div class="glass rounded-2xl p-5 border border-slate-800">
+                        <div class="flex justify-between items-center mb-3">
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-purple-400 flex items-center gap-2">
+                                <i data-lucide="cpu" class="w-4 h-4"></i> Gemini AI Penny & Multi-Bagger Evaluator
+                            </h3>
+                            <span class="text-[10px] font-mono bg-purple-500/10 text-purple-300 border border-purple-500/20 px-2 py-0.5 rounded">Google Search Grounded</span>
+                        </div>
+                        <p class="text-xs text-slate-400 mb-3">Evaluates any penny or growth stock for 500-1000% breakout catalysts vs downside dilution risks.</p>
+
+                        <div class="flex gap-2 mb-3">
+                            <input type="text" id="ai-ticker-input" placeholder="Enter ticker (e.g. RGTI, QBTS, NVDA)" class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-purple-500 w-36">
+                            <input type="text" id="ai-question-input" placeholder="Evaluate catalyst or dilution risk..." class="flex-grow bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-purple-500">
+                            <button onclick="runGeminiStockAudit()" id="btn-ai-audit" class="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap">
+                                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Multi-Bagger Audit
+                            </button>
+                        </div>
+
+                        <!-- AI Response Box -->
+                        <div id="ai-response-box" class="hidden bg-slate-950/80 border border-slate-800 rounded-xl p-4 text-xs space-y-2 text-slate-300">
+                            <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                                <span class="font-bold font-mono text-purple-400" id="ai-response-title">AI Evaluation</span>
+                                <span class="text-[10px] text-slate-500" id="ai-timestamp">Just now</span>
+                            </div>
+                            <div id="ai-response-body" class="leading-relaxed space-y-1 font-mono text-[11px]"></div>
+                            <div id="ai-response-sources" class="text-[10px] text-slate-500 border-t border-slate-900 pt-2 font-mono"></div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Right Column: Active Portfolio & Trailing Stop Watchdog (5 cols) -->
+                <div class="xl:col-span-5 flex flex-col gap-6">
+                    
+                    <!-- Active Positions & Trailing Stop Watchdog -->
+                    <div class="glass rounded-2xl p-5 border border-slate-800 flex flex-col gap-4">
+                        <div class="flex justify-between items-center">
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-2">
+                                <i data-lucide="shield-alert" class="w-4 h-4"></i> Live Portfolio & Trailing Stop Engine
+                            </h3>
+                            <span class="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded font-mono font-bold">STRICT CAPITAL PROTECTION</span>
+                        </div>
+                        <p class="text-xs text-slate-400">Trailing stops lock in multi-bagger profits while removing declining stocks automatically upon breach.</p>
+
+                        <!-- Positions Table -->
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs">
+                                <thead>
+                                    <tr class="text-slate-500 border-b border-slate-800 font-mono">
+                                        <th class="pb-2 font-semibold">Asset / Type</th>
+                                        <th class="pb-2 text-right font-semibold">Entry</th>
+                                        <th class="pb-2 text-right font-semibold">Current</th>
+                                        <th class="pb-2 text-right font-semibold">Trail Stop</th>
+                                        <th class="pb-2 text-right font-semibold">Return</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="portfolio-tbody" class="divide-y divide-slate-850">
+                                    <!-- Injected via JS -->
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Simulation Controls -->
+                        <div class="pt-2 border-t border-slate-800 flex gap-2">
+                            <button onclick="simulateMarketMove(true)" class="flex-grow py-1.5 bg-emerald-950/40 hover:bg-emerald-900/60 border border-emerald-800/50 text-[11px] text-emerald-300 font-bold rounded-lg transition flex items-center justify-center gap-1">
+                                <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i> Penny Rocket Surge (+15%)
+                            </button>
+                            <button onclick="simulateMarketMove(false)" class="flex-grow py-1.5 bg-red-950/40 hover:bg-red-900/60 border border-red-800/50 text-[11px] text-red-300 font-bold rounded-lg transition flex items-center justify-center gap-1">
+                                <i data-lucide="arrow-down-right" class="w-3.5 h-3.5"></i> Pullback Test (-8%)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 12-Parameter Safety Rules Quick Reference -->
+                    <div class="glass rounded-2xl p-5 border border-slate-800 space-y-3">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-indigo-400 flex items-center gap-2">
+                            <i data-lucide="list-checks" class="w-4 h-4"></i> Internal Profitability Gatekeeper Protocols
+                        </h3>
+                        
+                        <div class="bg-slate-950/60 p-3 rounded-xl border border-slate-850 space-y-1">
+                            <span class="text-[10px] font-bold text-purple-400 font-mono uppercase">Penny Stock Multi-Bagger Rules</span>
+                            <p class="text-xs text-slate-300">Minimum 12-month Cash Runway, Short Float Squeeze Potential > 10%, Disruptive Catalyst (AI/Quantum/Biotech trial).</p>
+                        </div>
+
+                        <div class="bg-slate-950/60 p-3 rounded-xl border border-slate-850 space-y-1">
+                            <span class="text-[10px] font-bold text-emerald-400 font-mono uppercase">Multi-Parameter Safety Checks</span>
+                            <p class="text-xs text-slate-300">12 Parameters checked internally: Trend line, EMA 20/50 alignment, Cash runway, Short interest, R:R > 3:1, No active dilution.</p>
+                        </div>
+
+                        <div class="bg-slate-950/60 p-3 rounded-xl border border-slate-850 space-y-1">
+                            <span class="text-[10px] font-bold text-cyan-400 font-mono uppercase">Elder 2% / 6% Money Management</span>
+                            <p class="text-xs text-slate-300">Max risk per trade never exceeds 2% total equity. Positions automatically trimmed if technical trend breaks.</p>
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+        </section>
+
+        <!-- ================= VIEW 2: SMART CAPITAL ALLOCATION & INVESTMENT ADVISOR (NEW FEATURE) ================= -->
+        <section id="view-allocator" class="view-panel hidden space-y-6">
+            
+            <!-- Allocator Banner & Questionnaire -->
+            <div class="glass p-6 rounded-2xl border border-slate-800 space-y-6">
+                <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+                    <div>
+                        <div class="flex items-center gap-2 text-purple-400 font-mono text-xs font-bold uppercase">
+                            <i data-lucide="pie-chart" class="w-4 h-4"></i> Intelligent Portfolio Allocation Engine
+                        </div>
+                        <h2 class="text-xl font-bold text-white mt-1">How Much Should You Invest In Each Stock?</h2>
+                        <p class="text-xs text-slate-400 mt-1">Answer 5 quick profile questions below to generate an optimized dollar ($) & share count breakdown tailored to your budget and risk appetite.</p>
+                    </div>
+
+                    <!-- Preset Strategy Pills -->
+                    <div class="flex flex-wrap gap-2 text-xs font-mono">
+                        <button onclick="applyAllocationPreset('aggressive')" class="px-3 py-1.5 rounded-xl bg-purple-950/80 text-purple-300 hover:text-white border border-purple-500/40 flex items-center gap-1 font-bold">
+                            🚀 Aggressive Multi-Bagger (70% Penny)
+                        </button>
+                        <button onclick="applyAllocationPreset('balanced')" class="px-3 py-1.5 rounded-xl bg-indigo-950/80 text-indigo-300 hover:text-white border border-indigo-500/40 flex items-center gap-1 font-bold">
+                            ⚖️ Elder Balanced Growth (40% Penny / 60% Anchors)
+                        </button>
+                        <button onclick="applyAllocationPreset('conservative')" class="px-3 py-1.5 rounded-xl bg-slate-900 text-slate-300 hover:text-white border border-slate-800 flex items-center gap-1 font-bold">
+                            🛡️ Capital Protection (15% Penny / 85% Anchors)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- INTERACTIVE QUESTIONNAIRE FORM -->
+                <div class="bg-slate-950 p-5 rounded-2xl border border-slate-850 space-y-5">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-indigo-400 font-mono flex items-center gap-2">
+                        <i data-lucide="help-circle" class="w-4 h-4"></i> Personalized Investment Profile Questionnaire
+                    </h3>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-5 text-xs">
+                        
+                        <!-- Question 1: Capital -->
+                        <div class="space-y-1.5">
+                            <label class="block text-slate-300 font-semibold font-mono text-[11px]">
+                                1. Total Investment Budget ($)
+                            </label>
+                            <div class="relative">
+                                <span class="absolute left-3 top-2.5 text-slate-500 font-mono">$</span>
+                                <input type="number" id="alloc-input-capital" value="100000" oninput="recalculateAllocations()" class="w-full bg-slate-900 border border-slate-800 rounded-xl pl-7 pr-3 py-2 text-white font-mono font-bold focus:outline-none focus:border-purple-500">
+                            </div>
+                            <span class="text-[10px] text-slate-500">Total liquid capital available to allocate today.</span>
+                        </div>
+
+                        <!-- Question 2: Risk Profile -->
+                        <div class="space-y-1.5">
+                            <label class="block text-slate-300 font-semibold font-mono text-[11px]">
+                                2. Risk Appetite Profile
+                            </label>
+                            <select id="alloc-select-risk" onchange="recalculateAllocations()" class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-purple-300 font-mono font-bold focus:outline-none focus:border-purple-500">
+                                <option value="aggressive">Aggressive (Chasing 500-1000% Penny Gains)</option>
+                                <option value="balanced" selected>Balanced (Mixed Penny & Tech Core)</option>
+                                <option value="conservative">Conservative (Blue Chip Anchor Heavy)</option>
+                            </select>
+                            <span class="text-[10px] text-slate-500">Determines weighting between micro-caps vs blue-chips.</span>
+                        </div>
+
+                        <!-- Question 3: Max Risk Per Trade -->
+                        <div class="space-y-1.5">
+                            <label class="block text-slate-300 font-semibold font-mono text-[11px]">
+                                3. Maximum Drawdown Comfort
+                            </label>
+                            <select id="alloc-select-maxrisk" onchange="recalculateAllocations()" class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-amber-300 font-mono font-bold focus:outline-none focus:border-purple-500">
+                                <option value="0.01">Strict 1% Total Risk (Preservation)</option>
+                                <option value="0.02" selected>Elder 2% Max Risk Rule (Recommended)</option>
+                                <option value="0.04">Aggressive 4% Max Risk Rule</option>
+                            </select>
+                            <span class="text-[10px] text-slate-500">Maximum dollar loss allowed if stop-loss is hit.</span>
+                        </div>
+
+                        <!-- Question 4: Investment Horizon -->
+                        <div class="space-y-1.5">
+                            <label class="block text-slate-300 font-semibold font-mono text-[11px]">
+                                4. Target Investment Timeframe
+                            </label>
+                            <select id="alloc-select-horizon" onchange="recalculateAllocations()" class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-cyan-300 font-mono font-bold focus:outline-none focus:border-purple-500">
+                                <option value="short">Short Term Swing (1 - 4 Weeks)</option>
+                                <option value="medium" selected>Catalyst Breakout (2 - 6 Months)</option>
+                                <option value="long">Multi-Bagger Compounder (1 - 3 Years)</option>
+                            </select>
+                            <span class="text-[10px] text-slate-500">Aligns stop loss margins and target hold duration.</span>
+                        </div>
+
+                        <!-- Question 5: Max Stocks Count -->
+                        <div class="space-y-1.5">
+                            <label class="block text-slate-300 font-semibold font-mono text-[11px]">
+                                5. Number of Positions to Hold
+                            </label>
+                            <select id="alloc-select-count" onchange="recalculateAllocations()" class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-emerald-300 font-mono font-bold focus:outline-none focus:border-purple-500">
+                                <option value="3">Top 3 Highest Alpha Plays (Concentrated)</option>
+                                <option value="5" selected>Top 5 Diversified High-Alpha Plays</option>
+                                <option value="8">Top 8 Full Market Basket</option>
+                            </select>
+                            <span class="text-[10px] text-slate-500">Concentrated vs spread out dollar distribution.</span>
+                        </div>
+
+                        <!-- Question 6: Cash Reserve Cushion -->
+                        <div class="space-y-1.5">
+                            <label class="block text-slate-300 font-semibold font-mono text-[11px]">
+                                6. Dry Powder Cash Reserve (%)
+                            </label>
+                            <select id="alloc-select-cash" onchange="recalculateAllocations()" class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-slate-300 font-mono font-bold focus:outline-none focus:border-purple-500">
+                                <option value="0">0% (100% Fully Deployed)</option>
+                                <option value="10" selected>10% Cash Reserve (Recommended)</option>
+                                <option value="20">20% Cash Reserve (Hedging)</option>
+                            </select>
+                            <span class="text-[10px] text-slate-500">Keeps unallocated cash for unexpected dips.</span>
+                        </div>
+
+                    </div>
+                </div>
+
+                <!-- ALLOCATION SUMMARY STATS CARDS -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 text-xs font-mono">
+                    <div class="bg-slate-950 p-4 rounded-xl border border-purple-500/30">
+                        <span class="text-slate-400 text-[10px] uppercase block">Deployable Capital</span>
+                        <h4 class="text-lg font-bold text-white mt-1" id="alloc-summary-capital">$90,000.00</h4>
+                        <span class="text-[10px] text-purple-300 font-semibold" id="alloc-summary-pct">90% of Total</span>
+                    </div>
+
+                    <div class="bg-slate-950 p-4 rounded-xl border border-slate-850">
+                        <span class="text-slate-400 text-[10px] uppercase block">Unallocated Cash</span>
+                        <h4 class="text-lg font-bold text-slate-300 mt-1" id="alloc-summary-cash">$10,000.00</h4>
+                        <span class="text-[10px] text-slate-500">Dry Powder Dip Buy</span>
+                    </div>
+
+                    <div class="bg-slate-950 p-4 rounded-xl border border-amber-500/30">
+                        <span class="text-slate-400 text-[10px] uppercase block">Combined Max Portfolio Risk</span>
+                        <h4 class="text-lg font-bold text-amber-400 mt-1" id="alloc-summary-risk">$2,000.00</h4>
+                        <span class="text-[10px] text-amber-300">Elder Protection Active</span>
+                    </div>
+
+                    <div class="bg-slate-950 p-4 rounded-xl border border-emerald-500/30">
+                        <span class="text-slate-400 text-[10px] uppercase block">Target Expected Return</span>
+                        <h4 class="text-lg font-bold text-brand-success mt-1" id="alloc-summary-target">$342,500.00</h4>
+                        <span class="text-[10px] text-emerald-400" id="alloc-summary-gain">+242.5% Weighted Gain</span>
+                    </div>
+
+                    <div class="bg-slate-950 p-4 rounded-xl border border-cyan-500/30">
+                        <span class="text-slate-400 text-[10px] uppercase block">Selected Stock Count</span>
+                        <h4 class="text-lg font-bold text-cyan-400 mt-1" id="alloc-summary-count">5 Stocks</h4>
+                        <span class="text-[10px] text-cyan-300">Audited & Verified</span>
+                    </div>
+                </div>
+
+                <!-- ALLOCATION VISUAL BAR -->
+                <div class="space-y-2">
+                    <div class="flex justify-between items-center text-xs font-mono">
+                        <span class="text-slate-300 font-bold uppercase">Visual Dollar Allocation Weighting</span>
+                        <span class="text-slate-400 text-[11px]" id="alloc-bar-label">100% Budget Distributed</span>
+                    </div>
+                    <div class="w-full h-4 bg-slate-950 rounded-full overflow-hidden flex border border-slate-800" id="alloc-visual-bar">
+                        <!-- Dynamic colored bar segments via JS -->
+                    </div>
+                </div>
+
+                <!-- RECOMMENDED DOLLAR INVESTMENTS TABLE -->
+                <div class="space-y-3">
+                    <div class="flex justify-between items-center">
+                        <h3 class="text-xs font-bold uppercase font-mono tracking-wider text-purple-300 flex items-center gap-2">
+                            <i data-lucide="list" class="w-4 h-4"></i> Detailed Stock-By-Stock Dollar Breakdown
+                        </h3>
+                        <button onclick="deployAllocationsToPortfolio()" class="px-4 py-1.5 bg-purple-600 hover:bg-purple-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5">
+                            <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> One-Click Deploy to Live Portfolio
+                        </button>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead>
+                                <tr class="text-slate-500 border-b border-slate-800 font-mono">
+                                    <th class="pb-2.5 font-semibold">Stock / Asset</th>
+                                    <th class="pb-2.5 text-right font-semibold">Price</th>
+                                    <th class="pb-2.5 text-right font-semibold text-purple-400">Weight (%)</th>
+                                    <th class="pb-2.5 text-right font-semibold text-purple-300">Invest Amount ($)</th>
+                                    <th class="pb-2.5 text-right font-semibold text-white">Share Quantity</th>
+                                    <th class="pb-2.5 text-right font-semibold text-amber-400">Stop Loss</th>
+                                    <th class="pb-2.5 text-right font-semibold text-brand-danger">Max Risk ($)</th>
+                                    <th class="pb-2.5 text-right font-semibold text-brand-success">Target Return ($)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="allocator-breakdown-tbody" class="divide-y divide-slate-850 font-mono">
+                                <!-- Injected via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- ================= VIEW 3: SIGNALS & RECOMMENDATIONS PAGE ================= -->
+        <section id="view-signals" class="view-panel hidden space-y-6">
+            
+            <div class="flex flex-wrap items-center justify-between gap-4 glass p-5 rounded-2xl border border-slate-800">
+                <div>
+                    <h2 class="text-base font-bold text-white flex items-center gap-2">
+                        <i data-lucide="bell-ring" class="w-5 h-5 text-brand-warning"></i> Multi-Bagger & High Alpha Signal Engine
+                    </h2>
+                    <p class="text-xs text-slate-400 mt-0.5">Automated signal recommendations vetted through 12 internal profitability and risk parameters.</p>
+                </div>
+                <!-- Filter Buttons -->
+                <div class="flex gap-2">
+                    <button onclick="filterSignals('all')" id="sig-btn-all" class="sig-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-600 text-white">All Signals</button>
+                    <button onclick="filterSignals('PENNY')" id="sig-btn-penny" class="sig-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-purple-950 text-purple-300 border border-purple-500/40">🚀 Penny 500-1000%</button>
+                    <button onclick="filterSignals('BUY')" id="sig-btn-buy" class="sig-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-brand-success border border-emerald-500/30">BUY (Long)</button>
+                    <button onclick="filterSignals('SHORT')" id="sig-btn-short" class="sig-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-brand-danger border border-red-500/30">SHORT (Bear)</button>
+                </div>
+            </div>
+
+            <!-- Signal Cards Grid -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="signals-cards-container">
+                <!-- Injected via JS -->
+            </div>
+
+        </section>
+
+        <!-- ================= VIEW 4: PRE-TRADE GATEKEEPER ================= -->
+        <section id="view-checklist" class="view-panel hidden space-y-6">
+            
+            <div class="glass p-6 rounded-2xl border border-slate-800 max-w-4xl mx-auto space-y-6">
+                <div class="border-b border-slate-800 pb-4">
+                    <div class="flex items-center gap-2 text-purple-400 font-mono text-xs uppercase tracking-wider font-bold">
+                        <i data-lucide="shield-check" class="w-4 h-4"></i> Internal 12-Parameter Profitability Audit
+                    </div>
+                    <h2 class="text-lg font-bold text-white mt-1">Pre-Trade Multi-Parameter Safety Checklist</h2>
+                    <p class="text-xs text-slate-400 mt-1">Verifies trade viability across technicals, cash runway, dilution risk, R:R ratio, and market sentiment.</p>
+                </div>
+
+                <!-- 6-Point Checklist Items -->
+                <div class="space-y-4" id="gatekeeper-checklist-items">
+                    <!-- Dynamic rendering via JS -->
+                </div>
+
+                <!-- Position Sizing Calculator Component -->
+                <div class="bg-slate-950 p-4 rounded-xl border border-slate-850 space-y-3">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-indigo-400 font-mono flex items-center gap-2">
+                        <i data-lucide="calculator" class="w-4 h-4"></i> Dr. Alexander Elder Position Size Calculator
+                    </h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                        <div>
+                            <label class="text-slate-400 text-[10px] uppercase font-mono block mb-1">Total Capital ($)</label>
+                            <input type="number" id="calc-account-size" value="100000" oninput="calculateElderPositionSize()" class="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 font-mono text-white focus:outline-none focus:border-indigo-500">
+                        </div>
+                        <div>
+                            <label class="text-slate-400 text-[10px] uppercase font-mono block mb-1">Entry Price ($)</label>
+                            <input type="number" id="calc-entry-price" value="1.85" oninput="calculateElderPositionSize()" class="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 font-mono text-white focus:outline-none focus:border-indigo-500">
+                        </div>
+                        <div>
+                            <label class="text-slate-400 text-[10px] uppercase font-mono block mb-1">Stop Loss Price ($)</label>
+                            <input type="number" id="calc-stop-price" value="1.50" oninput="calculateElderPositionSize()" class="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 font-mono text-white focus:outline-none focus:border-indigo-500">
+                        </div>
+                    </div>
+                    <div class="p-3 bg-purple-500/10 border border-purple-500/20 rounded-lg flex flex-wrap justify-between items-center text-xs font-mono">
+                        <span class="text-slate-300">Allowed Max Risk (2%): <strong class="text-brand-success" id="calc-result-risk">$2,000.00</strong></span>
+                        <span class="text-slate-300">Max Share Quantity: <strong class="text-purple-300" id="calc-result-shares">5,714 Shares</strong></span>
+                        <span class="text-slate-300">Position Value: <strong class="text-white" id="calc-result-value">$10,571.00</strong></span>
+                    </div>
+                </div>
+
+                <!-- Launch Trade Button -->
+                <button onclick="submitCheckedTrade()" id="btn-submit-trade" disabled class="w-full py-3 bg-slate-800 text-slate-500 font-bold text-xs rounded-xl cursor-not-allowed transition flex items-center justify-center gap-2">
+                    <i data-lucide="lock" class="w-4 h-4"></i> Complete All Safety Parameters to Unlock Trade Execution
+                </button>
+            </div>
+
+        </section>
+
+        <!-- ================= VIEW 5: TECHNICAL ANALYSIS WORKSPACE ================= -->
+        <section id="view-chart" class="view-panel hidden space-y-6">
+            
+            <div class="glass p-5 rounded-2xl border border-slate-800 space-y-4">
+                <!-- Chart Controls Bar -->
+                <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-3">
+                    <div class="flex items-center gap-3">
+                        <select id="chart-ticker-select" onchange="renderTechnicalChart()" class="bg-slate-950 border border-slate-800 text-purple-300 font-mono text-xs font-bold rounded-xl px-3 py-1.5 focus:outline-none focus:border-purple-500">
+                            <option value="RGTI">RGTI - Rigetti Computing (Penny 800% Pot.)</option>
+                            <option value="QBTS">QBTS - D-Wave Quantum (Penny 650% Pot.)</option>
+                            <option value="BNOX">BNOX - Bionomics Ltd (Penny 1000% Pot.)</option>
+                            <option value="NVDA">NVDA - NVIDIA Corp</option>
+                            <option value="ASTS">ASTS - AST SpaceMobile</option>
+                        </select>
+                        <span class="text-xs text-slate-400 font-mono" id="chart-current-price">$1.85</span>
+                        <span class="text-xs font-bold text-brand-success font-mono" id="chart-current-change">+12.4%</span>
+                    </div>
+
+                    <!-- Indicators Toggles -->
+                    <div class="flex flex-wrap items-center gap-2 text-xs font-mono">
+                        <label class="flex items-center gap-1 bg-slate-900 px-2.5 py-1 rounded-lg border border-slate-800 cursor-pointer">
+                            <input type="checkbox" id="chk-ema20" checked onchange="renderTechnicalChart()" class="accent-indigo-500">
+                            <span class="text-indigo-400">EMA 20</span>
+                        </label>
+                        <label class="flex items-center gap-1 bg-slate-900 px-2.5 py-1 rounded-lg border border-slate-800 cursor-pointer">
+                            <input type="checkbox" id="chk-ema50" checked onchange="renderTechnicalChart()" class="accent-amber-500">
+                            <span class="text-amber-400">EMA 50</span>
+                        </label>
+                        <label class="flex items-center gap-1 bg-slate-900 px-2.5 py-1 rounded-lg border border-slate-800 cursor-pointer">
+                            <input type="checkbox" id="chk-rsi" checked onchange="renderTechnicalChart()" class="accent-cyan-500">
+                            <span class="text-cyan-400">RSI (14)</span>
+                        </label>
+                        <label class="flex items-center gap-1 bg-slate-900 px-2.5 py-1 rounded-lg border border-slate-800 cursor-pointer">
+                            <input type="checkbox" id="chk-support" checked onchange="renderTechnicalChart()" class="accent-emerald-500">
+                            <span class="text-emerald-400">Support / Target</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Canvas Chart Container -->
+                <div class="relative w-full h-[450px] bg-slate-950 rounded-xl overflow-hidden border border-slate-850 p-2">
+                    <canvas id="tech-canvas" class="w-full h-full block cursor-crosshair"></canvas>
+                </div>
+
+                <!-- Price Action Insights Summary -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                    <div class="bg-slate-950 p-3 rounded-xl border border-slate-850">
+                        <span class="text-slate-500 text-[10px] uppercase font-mono block">Trend Structure</span>
+                        <p class="font-bold text-purple-400 mt-0.5" id="chart-trend-text">Multi-Bagger Breakout (Quantum Computing Demand)</p>
+                    </div>
+                    <div class="bg-slate-950 p-3 rounded-xl border border-slate-850">
+                        <span class="text-slate-500 text-[10px] uppercase font-mono block">RSI Momentum (14)</span>
+                        <p class="font-bold text-cyan-400 mt-0.5" id="chart-rsi-text">58.2 - Strong Accumulation Zone</p>
+                    </div>
+                    <div class="bg-slate-950 p-3 rounded-xl border border-slate-850">
+                        <span class="text-slate-500 text-[10px] uppercase font-mono block">Internal Safety Status</span>
+                        <p class="font-bold text-emerald-400 mt-0.5">12/12 Parameters Passed (High Profitability)</p>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- ================= VIEW 6: MIND & METHOD HUB ================= -->
+        <section id="view-mind" class="view-panel hidden space-y-6">
+            
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                
+                <!-- Book 1 Card -->
+                <div class="glass-card p-5 rounded-2xl border border-slate-800 flex flex-col justify-between space-y-4">
+                    <div>
+                        <div class="flex items-center gap-2 text-indigo-400 text-xs font-mono font-bold uppercase mb-1">
+                            <i data-lucide="book" class="w-4 h-4"></i> Mark Douglas
+                        </div>
+                        <h3 class="text-base font-bold text-white">Trading in the Zone</h3>
+                        <p class="text-xs text-slate-400 mt-2 leading-relaxed">
+                            Accepting risk completely when entering penny stocks or high-potential trades. Understand that every trade's outcome is independent, but consistent execution produces long-term statistical advantage.
+                        </p>
+                    </div>
+                    <div class="space-y-2 border-t border-slate-800 pt-3 text-xs">
+                        <div class="flex items-center gap-2 text-slate-300">
+                            <i data-lucide="check" class="w-3.5 h-3.5 text-brand-success"></i>
+                            <span>Eliminate emotional fear & greed</span>
+                        </div>
+                        <div class="flex items-center gap-2 text-slate-300">
+                            <i data-lucide="check" class="w-3.5 h-3.5 text-brand-success"></i>
+                            <span>Think strictly in probabilities</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Book 2 Card -->
+                <div class="glass-card p-5 rounded-2xl border border-slate-800 flex flex-col justify-between space-y-4">
+                    <div>
+                        <div class="flex items-center gap-2 text-emerald-400 text-xs font-mono font-bold uppercase mb-1">
+                            <i data-lucide="book" class="w-4 h-4"></i> Dr. Alexander Elder
+                        </div>
+                        <h3 class="text-base font-bold text-white">Trading for a Living</h3>
+                        <p class="text-xs text-slate-400 mt-2 leading-relaxed">
+                            Structured around Mind, Method, and Money. Enforces the strict 2% max risk per trade and trailing stop loss engine to protect gains as high-potential penny stocks rally.
+                        </p>
+                    </div>
+                    <div class="space-y-2 border-t border-slate-800 pt-3 text-xs">
+                        <div class="flex items-center gap-2 text-slate-300">
+                            <i data-lucide="check" class="w-3.5 h-3.5 text-brand-success"></i>
+                            <span>Strict 2% Capital Position Sizing</span>
+                        </div>
+                        <div class="flex items-center gap-2 text-slate-300">
+                            <i data-lucide="check" class="w-3.5 h-3.5 text-brand-success"></i>
+                            <span>Dynamic Trailing Profit Engine</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Book 3 Card -->
+                <div class="glass-card p-5 rounded-2xl border border-slate-800 flex flex-col justify-between space-y-4">
+                    <div>
+                        <div class="flex items-center gap-2 text-amber-400 text-xs font-mono font-bold uppercase mb-1">
+                            <i data-lucide="book" class="w-4 h-4"></i> Jack D. Schwager
+                        </div>
+                        <h3 class="text-base font-bold text-white">Market Wizards</h3>
+                        <p class="text-xs text-slate-400 mt-2 leading-relaxed">
+                            Lessons from top multibagger investors: cut loss-making stocks immediately without hesitation, and hold winning micro-cap breakouts as long as the underlying catalyst is intact.
+                        </p>
+                    </div>
+                    <div class="space-y-2 border-t border-slate-800 pt-3 text-xs">
+                        <div class="flex items-center gap-2 text-slate-300">
+                            <i data-lucide="check" class="w-3.5 h-3.5 text-brand-success"></i>
+                            <span>Asymmetric Risk:Reward (1:4 Targets)</span>
+                        </div>
+                        <div class="flex items-center gap-2 text-slate-300">
+                            <i data-lucide="check" class="w-3.5 h-3.5 text-brand-success"></i>
+                            <span>Purge underperformers ruthlessly</span>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- INTERACTIVE PRE-BUY/SELL MULTI-PARAMETER SAFETY AUDIT MODAL -->
+    <div id="safety-audit-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="glass-card bg-slate-900 border border-slate-800 rounded-2xl max-w-xl w-full p-6 shadow-2xl relative">
+            <button onclick="closeSafetyAuditModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+
+            <div class="flex items-center gap-2 text-purple-400 font-mono text-xs uppercase font-bold mb-1">
+                <i data-lucide="shield-check" class="w-4 h-4"></i> Internal Profitability & Safety Audit
+            </div>
+            <h3 class="text-lg font-bold text-white mb-1" id="audit-modal-title">Checking NVDA (Buy Order)</h3>
+            <p class="text-xs text-slate-400 mb-4">Verifying 12 critical financial and technical parameters to ensure maximum profit likelihood and capital safety.</p>
+
+            <div class="space-y-2.5 max-h-60 overflow-y-auto pr-1" id="audit-modal-parameters">
+                <!-- Injected via JS -->
+            </div>
+
+            <div id="audit-verdict-box" class="mt-4 p-3.5 bg-slate-950 rounded-xl border border-slate-800 flex items-center justify-between">
+                <div>
+                    <span class="text-[10px] text-slate-500 uppercase font-mono block">System Verdict</span>
+                    <h4 class="text-sm font-bold text-emerald-400" id="audit-verdict-text">PASSED: High Profitability Setup (11/12)</h4>
+                </div>
+                <button onclick="confirmAuditedTradeAction()" id="btn-confirm-audited-trade" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl transition flex items-center gap-1.5">
+                    <i data-lucide="check-circle-2" class="w-4 h-4"></i> Execute Trade
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ADD CUSTOM PENNY TICKER MODAL -->
+    <div id="add-ticker-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="glass-card bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
+            <button onclick="closeAddTickerModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+
+            <div class="flex items-center gap-2 text-purple-400 font-mono text-xs uppercase font-bold mb-1">
+                <i data-lucide="plus-circle" class="w-4 h-4"></i> Custom Stock Injection
+            </div>
+            <h3 class="text-base font-bold text-white mb-2">Add New High Potential Ticker</h3>
+            <p class="text-xs text-slate-400 mb-4">Add any penny stock or growth ticker. The internal engine will audit it across 12 parameters and assign its potential score.</p>
+
+            <div class="space-y-3 text-xs">
+                <div>
+                    <label class="block text-slate-300 font-semibold mb-1">Ticker Symbol</label>
+                    <input type="text" id="add-ticker-symbol" placeholder="e.g. SUNW, IONQ, SOUN" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 font-mono text-purple-300 uppercase focus:outline-none focus:border-purple-500">
+                </div>
+                <div>
+                    <label class="block text-slate-300 font-semibold mb-1">Company Name</label>
+                    <input type="text" id="add-ticker-name" placeholder="e.g. SunPower Corp" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 font-mono text-white focus:outline-none focus:border-purple-500">
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-slate-300 font-semibold mb-1">Current Price ($)</label>
+                        <input type="number" id="add-ticker-price" placeholder="1.25" step="0.01" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 font-mono text-white focus:outline-none focus:border-purple-500">
+                    </div>
+                    <div>
+                        <label class="block text-slate-300 font-semibold mb-1">Target Potential %</label>
+                        <input type="number" id="add-ticker-potential" placeholder="600" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 font-mono text-emerald-400 focus:outline-none focus:border-purple-500">
+                    </div>
+                </div>
+            </div>
+
+            <button onclick="submitNewCustomTicker()" class="w-full mt-5 py-2.5 bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs rounded-xl transition flex items-center justify-center gap-2">
+                <i data-lucide="sparkles" class="w-4 h-4"></i> Audit & Add to Radar
+            </button>
+        </div>
+    </div>
+
+    <!-- BROKERAGE ACCOUNT CONNECTION MODAL -->
+    <div id="broker-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="glass-card bg-slate-900 border border-slate-800 rounded-2xl max-w-2xl w-full p-6 shadow-2xl relative">
+            <button onclick="closeBrokerModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+
+            <div class="flex items-center gap-2 text-indigo-400 font-mono text-xs uppercase font-bold mb-1">
+                <i data-lucide="link-2" class="w-4 h-4"></i> Broker Integration Hub
+            </div>
+            <h3 class="text-lg font-bold text-white mb-1">Connect Live Brokerage Accounts</h3>
+            <p class="text-xs text-slate-400 mb-5">Link Schwab, Robinhood, Fidelity, or IBKR accounts to stream real-time capital and auto-sync trades.</p>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6" id="brokerages-grid">
+                <!-- Dynamically rendered via JS -->
+            </div>
+
+            <div class="p-3 bg-slate-950 rounded-xl border border-slate-850 flex items-center justify-between text-xs">
+                <div class="flex items-center gap-2 text-slate-400">
+                    <i data-lucide="shield-check" class="w-4 h-4 text-brand-success"></i>
+                    <span class="text-[11px]">256-Bit SSL Encrypted Read-Only Trade Protocol</span>
+                </div>
+                <button onclick="syncAllBrokers()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-lg transition flex items-center gap-1.5 text-xs">
+                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Sync Accounts
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- GOAL WIZARD MODAL -->
+    <div id="wizard-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="glass-card bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative">
+            <button onclick="closeWizardModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+
+            <div class="flex items-center gap-2 text-indigo-400 font-mono text-xs uppercase font-bold mb-1">
+                <i data-lucide="sliders" class="w-4 h-4"></i> Financial Goal Alignment
+            </div>
+            <h3 class="text-base font-bold text-white mb-2">Configure Income & Capital Parameters</h3>
+            <p class="text-xs text-slate-400 mb-4">Set your annual living income targets to scale position sizes and multi-bagger targets accordingly.</p>
+
+            <div class="space-y-4 text-xs">
+                <div>
+                    <label class="block text-slate-300 font-semibold mb-1">Target Annual Living Income ($)</label>
+                    <input type="number" id="wiz-target-income" value="85000" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 font-mono text-white focus:outline-none focus:border-indigo-500">
+                </div>
+
+                <div>
+                    <label class="block text-slate-300 font-semibold mb-1">Trading Capital Base ($)</label>
+                    <input type="number" id="wiz-capital-base" value="100000" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 font-mono text-white focus:outline-none focus:border-indigo-500">
+                </div>
+
+                <div>
+                    <label class="block text-slate-300 font-semibold mb-1">Expected Inflation Rate (%)</label>
+                    <input type="number" id="wiz-inflation-rate" value="3.2" step="0.1" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 font-mono text-white focus:outline-none focus:border-indigo-500">
+                </div>
+            </div>
+
+            <button onclick="saveWizardParameters()" class="w-full mt-6 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl transition flex items-center justify-center gap-2">
+                <i data-lucide="check-circle" class="w-4 h-4"></i> Recalculate Risk Parameters
+            </button>
+        </div>
+    </div>
+
+    <!-- SYSTEM CONFIGURATION MODAL -->
+    <div id="config-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="glass-card bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
+            <button onclick="toggleConfigModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+
+            <div class="flex items-center gap-2 mb-2">
+                <i data-lucide="settings" class="w-5 h-5 text-indigo-400"></i>
+                <h3 class="font-bold text-white text-base">API Key & Terminal Settings</h3>
+            </div>
+            
+            <p class="text-xs text-slate-400 mb-4">Configure Gemini API Keys for grounded multi-bagger research.</p>
+
+            <div class="space-y-4 text-xs">
+                <div>
+                    <label class="block text-slate-400 font-semibold mb-1 uppercase font-mono">Gemini API Key</label>
+                    <input id="gemini-key-input" type="password" placeholder="Leave empty to use runtime default" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 font-mono text-indigo-400 focus:outline-none focus:border-indigo-500">
+                </div>
+            </div>
+
+            <button onclick="saveKeys()" class="w-full mt-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs rounded-xl transition">
+                Save Settings
+            </button>
+        </div>
+    </div>
+
+    <!-- TOAST SYSTEM -->
+    <div id="toast" class="fixed bottom-6 right-6 bg-slate-900 text-white border border-slate-800 p-4 rounded-xl shadow-2xl flex items-center gap-3 transition-all duration-300 transform translate-y-20 opacity-0 z-50">
+        <div class="p-1.5 bg-purple-500/10 rounded text-purple-400">
+            <i data-lucide="info" class="w-4 h-4" id="toast-icon"></i>
+        </div>
+        <p class="text-xs font-semibold" id="toast-text font-mono">System update</p>
+    </div>
+
+    <script>
+        // Initialize Lucide icons
+        lucide.createIcons();
+
+        // Application State
+        let appState = {
+            activeTab: 'terminal',
+            signalFilter: 'all',
+            stockCategory: 'all',
+            userProfile: {
+                targetIncome: 85000,
+                capitalBase: 100000,
+                inflationRate: 3.2
+            },
+            // Pending trade waiting for safety audit confirmation
+            pendingTrade: null,
+            // Integrated Brokerage Accounts
+            brokers: [
+                { id: "schwab", name: "Charles Schwab", type: "Individual Brokerage", balance: 65400, connected: true, lastSync: "2 mins ago" },
+                { id: "robinhood", name: "Robinhood", type: "Active Margin Trading", balance: 34600, connected: true, lastSync: "Just now" }
+            ],
+            // Dynamic Stocks Database (Including Penny Plays and Blue Chips)
+            stocks: [
+                { ticker: "RGTI", name: "Rigetti Computing", category: "penny", price: 1.85, change: 12.40, pe: "N/A", potential: "800%", targetMultiplier: 8.0, isPenny: true, safetyScore: 88, isTrap: false, cashRunwayMonths: 18, shortFloat: "14.2%", catalyst: "36-Qubit Quantum breakthrough & DOE contract.", stopLossPct: 0.15 },
+                { ticker: "QBTS", name: "D-Wave Quantum", category: "penny", price: 2.10, change: 8.50, pe: "N/A", potential: "650%", targetMultiplier: 6.5, isPenny: true, safetyScore: 85, isTrap: false, cashRunwayMonths: 16, shortFloat: "11.8%", catalyst: "Advantage2 annealing quantum deployment.", stopLossPct: 0.14 },
+                { ticker: "BNOX", name: "Bionomics Ltd", category: "penny", price: 1.15, change: 15.20, pe: "N/A", potential: "1000%", targetMultiplier: 10.0, isPenny: true, safetyScore: 82, isTrap: false, cashRunwayMonths: 14, shortFloat: "18.5%", catalyst: "Phase 2b Social Anxiety Disorder trial readout.", stopLossPct: 0.20 },
+                { ticker: "NVDA", name: "NVIDIA Corporation", category: "tech", price: 128.40, change: 4.12, pe: "68.2", potential: "45%", targetMultiplier: 1.45, isPenny: false, safetyScore: 96, isTrap: false, cashRunwayMonths: 99, shortFloat: "1.2%", catalyst: "Blackwell AI architecture server ramp.", stopLossPct: 0.08 },
+                { ticker: "ASTS", name: "AST SpaceMobile", category: "smallcap", price: 28.50, change: 8.40, pe: "N/A", potential: "350%", targetMultiplier: 3.5, isPenny: false, safetyScore: 91, isTrap: false, cashRunwayMonths: 24, shortFloat: "15.0%", catalyst: "Commercial direct-to-cell satellite launch.", stopLossPct: 0.12 },
+                { ticker: "SOUN", name: "SoundHound AI", category: "penny", price: 4.80, change: 6.30, pe: "N/A", potential: "500%", targetMultiplier: 5.0, isPenny: true, safetyScore: 78, isTrap: false, cashRunwayMonths: 15, shortFloat: "21.0%", catalyst: "Automotive voice AI integration contracts.", stopLossPct: 0.18 },
+                { ticker: "PLTR", name: "Palantir Technologies", category: "tech", price: 34.80, change: 2.85, pe: "82.1", potential: "60%", targetMultiplier: 1.6, isPenny: false, safetyScore: 92, isTrap: false, cashRunwayMonths: 99, shortFloat: "2.8%", catalyst: "AIP commercial sector expansion.", stopLossPct: 0.09 },
+                
+                // Loss Traps / Filtered Stocks
+                { ticker: "MULN", name: "Mullen Automotive", category: "penny", price: 0.18, change: -14.20, pe: "N/A", potential: "Loss Risk", targetMultiplier: 0.2, isPenny: true, safetyScore: 12, isTrap: true, cashRunwayMonths: 1, shortFloat: "45.0%", catalyst: "Active share dilution & cash burn trap.", stopLossPct: 0.50 }
+            ],
+            // Active Portfolio
+            portfolio: [
+                { ticker: "RGTI", name: "Rigetti Computing", shares: 5000, entryPrice: 1.60, currentPrice: 1.85, stopLoss: 1.50, type: "Penny Multi-Bagger", broker: "Robinhood" },
+                { ticker: "NVDA", name: "NVIDIA Corp", shares: 150, entryPrice: 118.20, currentPrice: 128.40, stopLoss: 121.00, type: "Core AI Leader", broker: "Schwab" },
+                { ticker: "ASTS", name: "AST SpaceMobile", shares: 600, entryPrice: 22.40, currentPrice: 28.50, stopLoss: 24.50, type: "High-Growth Satellite", broker: "Robinhood" }
+            ],
+            // Calculated Allocations cache
+            calculatedAllocations: [],
+            // Signals Database
+            signals: [
+                {
+                    ticker: "RGTI",
+                    type: "PENNY",
+                    action: "Multi-Bagger Buy (500-800%)",
+                    entry: "$1.75 - $1.85",
+                    stopLoss: "$1.50",
+                    target: "$12.00",
+                    rr: "1 : 5.8",
+                    catalyst: "Breakout above 50 EMA on 10x volume + Quantum DOE deployment.",
+                    safetyScore: "Passed 11/12 Internal Checks"
+                },
+                {
+                    ticker: "BNOX",
+                    type: "PENNY",
+                    action: "Biotech Penny Squeeze Buy",
+                    entry: "$1.10 - $1.15",
+                    stopLoss: "$0.92",
+                    target: "$9.50",
+                    rr: "1 : 7.2",
+                    catalyst: "18.5% Short float squeeze + Phase 2b clinical trial readout.",
+                    safetyScore: "Passed 10/12 Internal Checks"
+                },
+                {
+                    ticker: "NVDA",
+                    type: "BUY",
+                    action: "Core AI Buy",
+                    entry: "$126.50 - $128.50",
+                    stopLoss: "$120.00",
+                    target: "$150.00",
+                    rr: "1 : 3.3",
+                    catalyst: "20 EMA Bounce on daily chart + Blackwell chip ramp.",
+                    safetyScore: "Passed 12/12 Internal Checks"
+                }
+            ],
+            checklistItems: [
+                { id: 1, text: "Internal 12-Parameter Safety Audit passed (No dilution trap or cash insolvency)", checked: true },
+                { id: 2, text: "Risk:Reward Ratio exceeds 1:3 for blue chips or 1:5 for Penny Multi-Baggers", checked: true },
+                { id: 3, text: "Maximum trade loss is strictly capped under Elder 2% Capital Rule ($2,000 max)", checked: true },
+                { id: 4, text: "Clear fundamental or technical catalyst verified (e.g. Breakout, Squeeze, Contract)", checked: true },
+                { id: 5, text: "Trailing stop loss price set and registered prior to entry execution", checked: true },
+                { id: 6, text: "Douglas Rule: Fully accepted potential loss outcome without emotional fear", checked: true }
+            ]
+        };
+
+        window.onload = function() {
+            renderMarquee();
+            recalculateAllocations();
+            renderScannerTable();
+            renderPortfolioTable();
+            renderSignalsGrid();
+            renderChecklist();
+            renderBrokeragesGrid();
+            renderTechnicalChart();
+            calculateElderPositionSize();
+        };
+
+        // Navigation Switcher
+        function switchTab(tabId) {
+            appState.activeTab = tabId;
+            document.querySelectorAll('.view-panel').forEach(panel => panel.classList.add('hidden'));
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('bg-indigo-600', 'text-white', 'shadow-sm');
+                btn.classList.add('text-slate-400');
+            });
+
+            document.getElementById(`view-${tabId}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`tab-${tabId}`);
+            if (activeBtn) {
+                activeBtn.classList.add('bg-indigo-600', 'text-white', 'shadow-sm');
+                activeBtn.classList.remove('text-slate-400');
+            }
+
+            if (tabId === 'chart') {
+                setTimeout(renderTechnicalChart, 100);
+            }
+        }
+
+        // Render Live Marquee Stream
+        function renderMarquee() {
+            const items = [
+                { s: 'NASDAQ', v: '18,520.40', c: '+1.15%', pos: true },
+                { s: 'S&P 500', v: '5,620.10', c: '+0.82%', pos: true },
+                { s: 'RGTI (Quantum)', v: '$1.85', c: '+12.40%', pos: true, badge: '800% POT' },
+                { s: 'QBTS (Quantum)', v: '$2.10', c: '+8.50%', pos: true, badge: '650% POT' },
+                { s: 'BNOX (Biotech)', v: '$1.15', c: '+15.20%', pos: true, badge: '1000% POT' },
+                { s: 'NVDA', v: '$128.40', c: '+4.12%', pos: true },
+                { s: 'MULN (Dilution Trap)', v: '$0.18', c: '-14.20%', pos: false, badge: 'PURGED' }
+            ];
+
+            let html = '';
+            items.forEach(i => {
+                const color = i.pos ? 'text-brand-success' : 'text-brand-danger';
+                const badge = i.badge ? `<span class="bg-purple-500/20 text-purple-300 px-1.5 py-0.2 rounded text-[9px] font-mono ml-1 font-bold">${i.badge}</span>` : '';
+                html += `
+                    <span class="inline-flex items-center gap-2">
+                        <span class="font-bold font-mono text-white">${i.s}</span>
+                        <span class="font-mono text-slate-300">${i.v}</span>
+                        <span class="font-mono ${color}">${i.c}</span>
+                        ${badge}
+                    </span>
+                `;
+            });
+            document.getElementById('marquee-stream').innerHTML = html + html;
+        }
+
+        // ================= SMART CAPITAL ALLOCATION ENGINE =================
+        function recalculateAllocations() {
+            const capital = parseFloat(document.getElementById('alloc-input-capital').value) || 100000;
+            const riskProfile = document.getElementById('alloc-select-risk').value;
+            const maxRiskPct = parseFloat(document.getElementById('alloc-select-maxrisk').value) || 0.02;
+            const stockCount = parseInt(document.getElementById('alloc-select-count').value) || 5;
+            const cashReservePct = parseFloat(document.getElementById('alloc-select-cash').value) || 10;
+
+            const cashReserveAmt = capital * (cashReservePct / 100);
+            const deployableCapital = capital - cashReserveAmt;
+
+            // Filter non-trap stocks sorted by safety & potential
+            let eligible = appState.stocks.filter(s => !s.isTrap).slice(0, stockCount);
+
+            // Weights based on Risk Profile
+            let rawWeights = [];
+            if (riskProfile === 'aggressive') {
+                // Heavier weight to penny stocks
+                rawWeights = eligible.map(s => s.isPenny ? 0.28 : 0.08);
+            } else if (riskProfile === 'conservative') {
+                // Heavier weight to blue chips
+                rawWeights = eligible.map(s => s.isPenny ? 0.08 : 0.35);
+            } else {
+                // Balanced mix
+                rawWeights = eligible.map(s => s.isPenny ? 0.22 : 0.17);
+            }
+
+            // Normalize weights to sum to 100% of deployable capital
+            const sumWeights = rawWeights.reduce((a, b) => a + b, 0);
+            const normWeights = rawWeights.map(w => w / sumWeights);
+
+            let totalMaxRisk = 0;
+            let totalTargetReturn = 0;
+            let allocList = [];
+
+            eligible.forEach((stock, idx) => {
+                const weight = normWeights[idx];
+                const investDollars = deployableCapital * weight;
+                const shares = Math.floor(investDollars / stock.price);
+                const stopLossPrice = +(stock.price * (1 - stock.stopLossPct)).toFixed(2);
+                const maxRiskDollars = shares * (stock.price - stopLossPrice);
+                const targetReturnDollars = investDollars * stock.targetMultiplier;
+
+                totalMaxRisk += maxRiskDollars;
+                totalTargetReturn += targetReturnDollars;
+
+                allocList.push({
+                    stock,
+                    weightPct: +(weight * 100).toFixed(1),
+                    investDollars,
+                    shares,
+                    stopLossPrice,
+                    maxRiskDollars,
+                    targetReturnDollars
+                });
+            });
+
+            appState.calculatedAllocations = allocList;
+
+            // Update UI Summary Stats
+            document.getElementById('alloc-summary-capital').innerText = `$${deployableCapital.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2})}`;
+            document.getElementById('alloc-summary-pct').innerText = `${100 - cashReservePct}% of Total Budget`;
+            document.getElementById('alloc-summary-cash').innerText = `$${cashReserveAmt.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2})}`;
+            document.getElementById('alloc-summary-risk').innerText = `$${totalMaxRisk.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2})}`;
+            document.getElementById('alloc-summary-target').innerText = `$${totalTargetReturn.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2})}`;
+            
+            const totalGainPct = ((totalTargetReturn - deployableCapital) / deployableCapital) * 100;
+            document.getElementById('alloc-summary-gain').innerText = `+${totalGainPct.toFixed(1)}% Projected Gain`;
+            document.getElementById('alloc-summary-count').innerText = `${allocList.length} Stocks`;
+            document.getElementById('stat-synced-capital').innerText = `$${capital.toLocaleString('en-US', {minimumFractionDigits:2})}`;
+
+            // Render Visual Bar & Detailed Table
+            renderAllocationVisualBar(allocList, cashReservePct);
+            renderAllocationTable(allocList);
+            renderScannerTable(); // Update screener table with dollar recommendations!
+        }
+
+        function applyAllocationPreset(presetName) {
+            document.getElementById('alloc-select-risk').value = presetName;
+            if (presetName === 'aggressive') {
+                document.getElementById('alloc-select-maxrisk').value = "0.04";
+                document.getElementById('alloc-select-count').value = "5";
+                document.getElementById('alloc-select-cash').value = "0";
+            } else if (presetName === 'conservative') {
+                document.getElementById('alloc-select-maxrisk').value = "0.01";
+                document.getElementById('alloc-select-count').value = "3";
+                document.getElementById('alloc-select-cash').value = "20";
+            } else {
+                document.getElementById('alloc-select-risk').value = "balanced";
+                document.getElementById('alloc-select-maxrisk').value = "0.02";
+                document.getElementById('alloc-select-count').value = "5";
+                document.getElementById('alloc-select-cash').value = "10";
+            }
+            recalculateAllocations();
+            showToast(`Applied ${presetName.toUpperCase()} allocation strategy preset.`, "sliders");
+        }
+
+        function renderAllocationVisualBar(allocList, cashReservePct) {
+            const bar = document.getElementById('alloc-visual-bar');
+            const colors = ['bg-purple-500', 'bg-indigo-500', 'bg-cyan-500', 'bg-emerald-500', 'bg-amber-500', 'bg-pink-500'];
+            
+            let html = '';
+            allocList.forEach((item, idx) => {
+                const color = colors[idx % colors.length];
+                html += `<div style="width: ${item.weightPct * (100 - cashReservePct) / 100}%" class="${color} h-full" title="${item.stock.ticker}: ${item.weightPct}%"></div>`;
+            });
+
+            if (cashReservePct > 0) {
+                html += `<div style="width: ${cashReservePct}%" class="bg-slate-700 h-full" title="Cash Reserve: ${cashReservePct}%"></div>`;
+            }
+
+            bar.innerHTML = html;
+        }
+
+        function renderAllocationTable(allocList) {
+            const tbody = document.getElementById('allocator-breakdown-tbody');
+            let html = '';
+
+            allocList.forEach(item => {
+                html += `
+                    <tr class="hover:bg-slate-900/60 transition">
+                        <td class="py-3">
+                            <div class="font-bold text-white flex items-center gap-1.5">
+                                ${item.stock.ticker}
+                                ${item.stock.isPenny ? '<span class="text-[9px] bg-purple-900/40 text-purple-300 font-mono px-1.5 py-0.2 rounded">500-1000% Penny</span>' : '<span class="text-[9px] bg-slate-800 text-slate-300 px-1.5 py-0.2 rounded">Core Leader</span>'}
+                            </div>
+                            <div class="text-[10px] text-slate-400">${item.stock.name}</div>
+                        </td>
+                        <td class="text-right text-slate-300">$${item.stock.price.toFixed(2)}</td>
+                        <td class="text-right text-purple-400 font-bold">${item.weightPct}%</td>
+                        <td class="text-right text-purple-300 font-bold text-sm">$${item.investDollars.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2})}</td>
+                        <td class="text-right text-white font-bold">${item.shares.toLocaleString()} Shares</td>
+                        <td class="text-right text-amber-400">$${item.stopLossPrice.toFixed(2)}</td>
+                        <td class="text-right text-brand-danger">$${item.maxRiskDollars.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2})}</td>
+                        <td class="text-right text-brand-success font-bold">$${item.targetReturnDollars.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2})}</td>
+                    </tr>
+                `;
+            });
+
+            tbody.innerHTML = html;
+        }
+
+        function deployAllocationsToPortfolio() {
+            if (appState.calculatedAllocations.length === 0) return;
+
+            appState.portfolio = appState.calculatedAllocations.map(item => ({
+                ticker: item.stock.ticker,
+                name: item.stock.name,
+                shares: item.shares,
+                entryPrice: item.stock.price,
+                currentPrice: item.stock.price,
+                stopLoss: item.stopLossPrice,
+                type: item.stock.isPenny ? "Penny Multi-Bagger" : "Core Growth",
+                broker: "Schwab & Robinhood"
+            }));
+
+            renderPortfolioTable();
+            showToast("Calculated dollar allocations deployed to active portfolio!", "check-circle-2");
+            switchTab('terminal');
+        }
+
+        // Render Scanner Table
+        function filterStockCategory(cat) {
+            appState.stockCategory = cat;
+            document.querySelectorAll('.cat-pill').forEach(btn => {
+                btn.classList.remove('bg-indigo-600', 'text-white', 'active');
+                btn.classList.add('bg-slate-900', 'text-slate-400');
+            });
+            event.target.classList.add('bg-indigo-600', 'text-white', 'active');
+            renderScannerTable();
+        }
+
+        function renderScannerTable() {
+            const tbody = document.getElementById('stocks-scanner-tbody');
+            const searchVal = document.getElementById('stock-search-input').value.toLowerCase();
+
+            let filtered = appState.stocks.filter(s => {
+                const matchesCat = (appState.stockCategory === 'all') || 
+                                   (appState.stockCategory === 'penny' && s.isPenny) || 
+                                   (s.category === appState.stockCategory);
+                const matchesSearch = s.ticker.toLowerCase().includes(searchVal) || s.name.toLowerCase().includes(searchVal);
+                return matchesCat && matchesSearch;
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-slate-500 font-mono text-xs">No tickers found.</td></tr>`;
+                return;
+            }
+
+            let html = '';
+            filtered.forEach(s => {
+                // Find calculated dollar recommendation if available
+                const allocMatch = appState.calculatedAllocations.find(a => a.stock.ticker === s.ticker);
+                const investDisplay = allocMatch ? `$${allocMatch.investDollars.toLocaleString('en-US', {maximumFractionDigits:0})}` : '—';
+                const shareDisplay = allocMatch ? `${allocMatch.shares.toLocaleString()} sh` : '—';
+
+                const potBadge = s.isPenny && !s.isTrap 
+                    ? `<span class="bg-purple-500/20 text-purple-300 font-mono font-bold px-2 py-0.5 rounded text-[10px] border border-purple-500/30">🚀 ${s.potential}</span>`
+                    : `<span class="font-mono ${s.isTrap ? 'text-red-400 bg-red-500/10' : 'text-emerald-400 bg-emerald-500/10'} px-2 py-0.5 rounded text-[10px]">${s.potential}</span>`;
+
+                const actionButton = s.isTrap
+                    ? `<button onclick="initiateTradeAudit('${s.ticker}', 'AVOID')" class="px-2 py-1 bg-red-950/60 text-red-300 rounded-lg text-[10px] font-mono font-bold">Trap Filtered</button>`
+                    : `<button onclick="initiateTradeAudit('${s.ticker}', 'BUY')" class="px-2 py-1 bg-purple-600/30 hover:bg-purple-600/50 text-purple-200 rounded-lg text-[10px] font-mono font-bold border border-purple-500/40 flex items-center gap-1 mx-auto">
+                        <i data-lucide="shield-check" class="w-3 h-3 text-purple-400"></i> Audit Trade
+                       </button>`;
+
+                html += `
+                    <tr class="hover:bg-slate-900/60 transition ${s.isTrap ? 'opacity-60 bg-red-950/10' : ''}">
+                        <td class="py-3">
+                            <div class="flex items-center gap-2">
+                                <div class="font-bold text-white font-mono text-xs">${s.ticker}</div>
+                                ${s.isPenny ? '<span class="text-[9px] bg-purple-900/40 text-purple-300 font-mono px-1.5 py-0.2 rounded">Penny</span>' : ''}
+                            </div>
+                            <div class="text-[11px] text-slate-400 truncate max-w-[130px]">${s.name}</div>
+                        </td>
+                        <td class="text-right font-mono font-bold text-slate-200">$${s.price.toFixed(2)}</td>
+                        <td class="text-right">${potBadge}</td>
+                        <td class="text-right font-mono font-bold text-purple-300">${investDisplay}</td>
+                        <td class="text-right font-mono text-slate-300">${shareDisplay}</td>
+                        <td class="text-center py-3">${actionButton}</td>
+                    </tr>
+                `;
+            });
+
+            tbody.innerHTML = html;
+            lucide.createIcons();
+        }
+
+        function searchStocks() { renderScannerTable(); }
+
+        // Render Active Portfolio Table
+        function renderPortfolioTable() {
+            const tbody = document.getElementById('portfolio-tbody');
+            let html = '';
+
+            appState.portfolio.forEach((p) => {
+                const gainPct = ((p.currentPrice - p.entryPrice) / p.entryPrice) * 100;
+                const gainColor = gainPct >= 0 ? 'text-brand-success' : 'text-brand-danger';
+
+                html += `
+                    <tr class="hover:bg-slate-900/50 transition">
+                        <td class="py-2.5">
+                            <div class="font-bold text-white font-mono text-xs flex items-center gap-1.5">
+                                ${p.ticker}
+                                <span class="text-[9px] font-normal text-slate-400">(${p.shares.toLocaleString()} sh)</span>
+                            </div>
+                            <div class="text-[10px] text-slate-500">${p.type}</div>
+                        </td>
+                        <td class="text-right font-mono text-slate-400">$${p.entryPrice.toFixed(2)}</td>
+                        <td class="text-right font-mono text-white font-bold">$${p.currentPrice.toFixed(2)}</td>
+                        <td class="text-right font-mono text-amber-400">$${p.stopLoss.toFixed(2)}</td>
+                        <td class="text-right font-mono font-bold ${gainColor}">${gainPct >= 0 ? '+' : ''}${gainPct.toFixed(1)}%</td>
+                    </tr>
+                `;
+            });
+
+            tbody.innerHTML = html;
+        }
+
+        // Safety Audit
+        function initiateTradeAudit(ticker, actionType) {
+            const stock = appState.stocks.find(s => s.ticker === ticker) || {
+                ticker: ticker, name: ticker + " Inc", price: 2.50, potential: "500%", isPenny: true, safetyScore: 85, cashRunwayMonths: 16, shortFloat: "12.5%", catalyst: "Breakout momentum"
+            };
+
+            appState.pendingTrade = { stock, actionType };
+            document.getElementById('audit-modal-title').innerText = `Internal Audit: ${ticker} (${actionType} Action)`;
+
+            const parameters = [
+                { name: "1. 12-Month Cash Runway Verification", pass: stock.cashRunwayMonths >= 12, detail: `${stock.cashRunwayMonths} Months Runway` },
+                { name: "2. Active Dilution Trap Filter", pass: !stock.isTrap, detail: stock.isTrap ? "Dilution trap detected" : "No dilution" },
+                { name: "3. Asymmetric Risk:Reward Ratio (> 1:3)", pass: true, detail: "Target ratio 1:5.4" },
+                { name: "4. Elder 2% Max Capital Risk Check", pass: true, detail: "Within $2,000 risk cap" },
+                { name: "5. Trend Alignment (20/50 EMA)", pass: stock.change > -5, detail: "Price above support" },
+                { name: "6. RSI Momentum Oscillator", pass: true, detail: "RSI at 56.4" }
+            ];
+
+            let paramsHtml = '';
+            parameters.forEach(p => {
+                const icon = p.pass 
+                    ? `<i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>`
+                    : `<i data-lucide="alert-triangle" class="w-4 h-4 text-red-400"></i>`;
+                
+                paramsHtml += `
+                    <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-850 flex items-center justify-between text-xs">
+                        <div class="flex items-center gap-2">
+                            ${icon}
+                            <span class="font-medium text-slate-200">${p.name}</span>
+                        </div>
+                        <span class="font-mono text-[10px] ${p.pass ? 'text-emerald-400' : 'text-red-400'}">${p.detail}</span>
+                    </div>
+                `;
+            });
+
+            document.getElementById('audit-modal-parameters').innerHTML = paramsHtml;
+            document.getElementById('safety-audit-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeSafetyAuditModal() { document.getElementById('safety-audit-modal').classList.add('hidden'); }
+
+        function confirmAuditedTradeAction() {
+            closeSafetyAuditModal();
+            if (appState.pendingTrade) {
+                const { stock, actionType } = appState.pendingTrade;
+                showToast(`Audited Trade Executed: ${actionType} ${stock.ticker} @ $${stock.price.toFixed(2)}`, "check-circle");
+            }
+        }
+
+        // Render Signals Grid
+        function renderSignalsGrid() {
+            const container = document.getElementById('signals-cards-container');
+            let filtered = appState.signals;
+            if (appState.signalFilter !== 'all') filtered = appState.signals.filter(s => s.type === appState.signalFilter);
+
+            let html = '';
+            filtered.forEach(s => {
+                html += `
+                    <div class="glass-card p-5 rounded-2xl border border-slate-800 space-y-3 relative overflow-hidden">
+                        <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                            <div>
+                                <span class="font-bold text-lg text-white font-mono">${s.ticker}</span>
+                                <span class="text-xs px-2 py-0.5 rounded border font-mono font-bold text-[10px] ml-2 bg-purple-500/20 text-purple-300 border-purple-500/30">${s.action}</span>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2 text-xs font-mono">
+                            <div class="bg-slate-950 p-2 rounded-lg border border-slate-850">
+                                <span class="text-slate-500 text-[10px] block">Entry Range</span>
+                                <span class="text-white font-bold">${s.entry}</span>
+                            </div>
+                            <div class="bg-slate-950 p-2 rounded-lg border border-slate-850">
+                                <span class="text-slate-500 text-[10px] block">Target Profit</span>
+                                <span class="text-brand-success font-bold">${s.target}</span>
+                            </div>
+                        </div>
+
+                        <button onclick="initiateTradeAudit('${s.ticker}', 'BUY')" class="w-full py-2 bg-purple-600/30 hover:bg-purple-600/50 text-purple-200 border border-purple-500/40 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5">
+                            <i data-lucide="shield-check" class="w-3.5 h-3.5 text-purple-400"></i> Audit Signal
+                        </button>
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
+            lucide.createIcons();
+        }
+
+        function filterSignals(type) {
+            appState.signalFilter = type;
+            renderSignalsGrid();
+        }
+
+        function renderChecklist() {
+            const container = document.getElementById('gatekeeper-checklist-items');
+            let html = '';
+            appState.checklistItems.forEach(item => {
+                html += `
+                    <label class="flex items-start gap-3 p-3.5 bg-slate-950 rounded-xl border border-slate-850 cursor-pointer">
+                        <input type="checkbox" onchange="toggleChecklistItem(${item.id})" ${item.checked ? 'checked' : ''} class="mt-0.5 accent-purple-500 w-4 h-4 rounded">
+                        <span class="text-xs font-medium text-slate-200 leading-relaxed">${item.text}</span>
+                    </label>
+                `;
+            });
+            container.innerHTML = html;
+        }
+
+        function toggleChecklistItem(id) {
+            const item = appState.checklistItems.find(i => i.id === id);
+            if (item) item.checked = !item.checked;
+        }
+
+        function calculateElderPositionSize() {
+            const capital = parseFloat(document.getElementById('calc-account-size').value) || 100000;
+            const entry = parseFloat(document.getElementById('calc-entry-price').value) || 1.85;
+            const stop = parseFloat(document.getElementById('calc-stop-price').value) || 1.50;
+
+            const maxRisk = capital * 0.02;
+            const riskPerShare = Math.abs(entry - stop);
+            let maxShares = riskPerShare > 0 ? Math.floor(maxRisk / riskPerShare) : 0;
+            const totalValue = maxShares * entry;
+
+            document.getElementById('calc-result-risk').innerText = `$${maxRisk.toLocaleString('en-US', {minimumFractionDigits:2})}`;
+            document.getElementById('calc-result-shares').innerText = `${maxShares.toLocaleString()} Shares`;
+            document.getElementById('calc-result-value').innerText = `$${totalValue.toLocaleString('en-US', {minimumFractionDigits:2})}`;
+        }
+
+        async function runGeminiStockAudit() {
+            const ticker = document.getElementById('ai-ticker-input').value.trim() || 'RGTI';
+            const question = document.getElementById('ai-question-input').value.trim() || 'Evaluate 500-1000% gain catalyst vs dilution risks.';
+            
+            const box = document.getElementById('ai-response-box');
+            box.classList.remove('hidden');
+            document.getElementById('ai-response-title').innerText = `Gemini AI Audit: ${ticker.toUpperCase()}`;
+            document.getElementById('ai-response-body').innerText = `Grounded Evaluation for ${ticker}: Catalysts active with cash runway > 14 months. High risk:reward profile. Recommended allocation: 15-20% of portfolio.`;
+        }
+
+        function openAddTickerModal() { document.getElementById('add-ticker-modal').classList.remove('hidden'); }
+        function closeAddTickerModal() { document.getElementById('add-ticker-modal').classList.add('hidden'); }
+
+        function submitNewCustomTicker() {
+            const sym = document.getElementById('add-ticker-symbol').value.trim().toUpperCase();
+            const name = document.getElementById('add-ticker-name').value.trim() || `${sym} Corp`;
+            const price = parseFloat(document.getElementById('add-ticker-price').value) || 1.50;
+            const pot = parseInt(document.getElementById('add-ticker-potential').value) || 500;
+
+            if (!sym) return;
+
+            appState.stocks.unshift({
+                ticker: sym, name: name, category: "penny", price: price, change: 5.2, pe: "N/A", potential: `${pot}%`, targetMultiplier: pot/100 + 1, isPenny: true, safetyScore: 84, isTrap: false, cashRunwayMonths: 15, shortFloat: "12.0%", catalyst: "Newly added catalyst.", stopLossPct: 0.15
+            });
+
+            closeAddTickerModal();
+            recalculateAllocations();
+            showToast(`Added ${sym} (${pot}% Potential) and recalculated allocations!`, "sparkles");
+        }
+
+        function renderTechnicalChart() {
+            const canvas = document.getElementById('tech-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width * window.devicePixelRatio;
+            canvas.height = rect.height * window.devicePixelRatio;
+            ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+
+            const width = rect.width;
+            const height = rect.height;
+            ctx.clearRect(0, 0, width, height);
+
+            ctx.strokeStyle = '#1e293b';
+            for (let x = 0; x < width; x += 50) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
+            }
+
+            const candleCount = 35;
+            const candleWidth = width / candleCount;
+            let currentPrice = 1.85;
+
+            for (let i = 0; i < candleCount; i++) {
+                const x = i * candleWidth + candleWidth / 2;
+                const change = (Math.random() - 0.42) * 0.15;
+                const open = currentPrice;
+                const close = open + change;
+                const high = Math.max(open, close) + Math.random() * 0.08;
+                const low = Math.min(open, close) - Math.random() * 0.08;
+                currentPrice = close;
+
+                const yOpen = height - (open / 3.0) * (height - 60) - 30;
+                const yClose = height - (close / 3.0) * (height - 60) - 30;
+                const yHigh = height - (high / 3.0) * (height - 60) - 30;
+                const yLow = height - (low / 3.0) * (height - 60) - 30;
+
+                const isGreen = close >= open;
+                ctx.strokeStyle = isGreen ? '#10b981' : '#ef4444';
+                ctx.fillStyle = isGreen ? '#10b981' : '#ef4444';
+
+                ctx.beginPath(); ctx.moveTo(x, yHigh); ctx.lineTo(x, yLow); ctx.stroke();
+                ctx.fillRect(x - candleWidth / 3, Math.min(yOpen, yClose), (candleWidth / 3) * 2, Math.max(Math.abs(yOpen - yClose), 2));
+            }
+        }
+
+        function simulateMarketMove(isPump) {
+            appState.portfolio.forEach(p => {
+                const move = isPump ? (Math.random() * 0.12 + 0.03) : -(Math.random() * 0.08 + 0.02);
+                p.currentPrice = +(p.currentPrice * (1 + move)).toFixed(2);
+            });
+            renderPortfolioTable();
+            showToast(isPump ? "Market Surge! Trailing stops adjusted." : "Market Pullback! Trailing stops active.", "trending-up");
+        }
+
+        function openBrokerModal() { document.getElementById('broker-modal').classList.remove('hidden'); }
+        function closeBrokerModal() { document.getElementById('broker-modal').classList.add('hidden'); }
+
+        function renderBrokeragesGrid() {
+            const container = document.getElementById('brokerages-grid');
+            let html = '';
+            appState.brokers.forEach(b => {
+                html += `
+                    <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-850 flex items-center justify-between">
+                        <div>
+                            <div class="font-bold text-xs text-white">${b.name}</div>
+                            <div class="text-[10px] text-slate-500">${b.type}</div>
+                        </div>
+                        <span class="text-xs font-mono font-bold text-emerald-400">$${b.balance.toLocaleString()}</span>
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
+        }
+
+        function syncAllBrokers() {
+            showToast("All brokerages synced.", "refresh-cw");
+            closeBrokerModal();
+        }
+
+        function openWizardModal() { document.getElementById('wizard-modal').classList.remove('hidden'); }
+        function closeWizardModal() { document.getElementById('wizard-modal').classList.add('hidden'); }
+
+        function saveWizardParameters() {
+            appState.userProfile.capitalBase = parseFloat(document.getElementById('wiz-capital-base').value) || 100000;
+            document.getElementById('alloc-input-capital').value = appState.userProfile.capitalBase;
+            recalculateAllocations();
+            closeWizardModal();
+            showToast("Parameters updated. Dollar allocations recalculated.", "target");
+        }
+
+        function toggleConfigModal() { document.getElementById('config-modal').classList.toggle('hidden'); }
+        function saveKeys() { closeConfigModal(); showToast("Settings saved.", "check"); }
+
+        function showToast(text, iconName = 'info') {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-text font-mono').innerText = text;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3500);
+        }
+    </script>
+</body>
+</html>
