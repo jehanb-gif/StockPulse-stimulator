@@ -1,0 +1,25 @@
+<!-- Broker & Integrations Modal -->
+    <div id="broker-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="glass-card bg-slate-900 border border-slate-800 rounded-2xl max-w-xl w-full p-6 shadow-2xl relative">
+            <button onclick="closeBrokerModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+            <h3 class="text-lg font-bold text-white mb-4">Brokers & Integrations</h3>
+            
+            <!-- Brokerages List -->
+            <div id="brokerages-grid" class="space-y-3 mb-4"></div>
+            <button onclick="syncAllBrokers()" class="w-full py-2 mb-6 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition">Sync Broker Accounts</button>
+
+            <!-- Cryptocurrency Alerting Integration -->
+            <div class="border-t border-slate-800 pt-5">
+                <h4 class="text-sm font-bold text-white mb-3 flex items-center gap-2">
+                    <i data-lucide="bell-ring" class="w-4 h-4 text-brand-warning"></i> Cryptocurrency Alerting API
+                </h4>
+                <div class="space-y-3 text-xs text-slate-300">
+                    <input type="password" id="crypto-alert-api-key" placeholder="Enter API Token..." class="w-full bg-slate-950 border border-slate-800 p-2.5 rounded-xl focus:outline-none focus:border-amber-500 font-mono">
+                    <button onclick="connectCryptoAlerts()" id="btn-connect-crypto" class="w-full py-2.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-2">
+                        <i data-lucide="link" class="w-3.5 h-3.5"></i> Connect Alert Account
+                    </button>
+                </div>
+                <p class="text-[10px] text-slate-500 mt-2">Generate an API token from your cryptocurrencyalerting.com dashboard. This allows StockPulse to automatically push price alerts directly to your mobile device.</p>
+            </div>
+        </div>
+    </div>
